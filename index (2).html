@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>RoadWatch — Smart Road Monitoring</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --navy: #0d1b2a;
+    --navy2: #1b2d42;
+    --navy3: #243447;
+    --blue: #1a6fc4;
+    --blue-light: #2d8ef0;
+    --accent: #3daeff;
+    --red: #e74c3c;
+    --orange: #f39c12;
+    --green: #27ae60;
+    --white: #ffffff;
+    --gray1: #f4f6f9;
+    --gray2: #e8ecf0;
+    --gray3: #b0bec5;
+    --gray4: #78909c;
+    --text: #1a2332;
+    --text2: #4a5568;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --shadow: 0 2px 12px rgba(0,0,0,0.10);
+    --shadow-md: 0 4px 24px rgba(0,0,0,0.13);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--gray1);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .phone-shell {
+    width: 100%;
+    max-width: 420px;
+    min-height: 100vh;
+    background: var(--gray1);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* TOPBAR */
+  .topbar {
+    background: var(--navy);
+    padding: 14px 18px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    flex-shrink: 0;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 10px; }
+  .logo-mark {
+    width: 32px; height: 32px;
+    background: var(--blue);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .logo-mark svg { width: 18px; height: 18px; }
+  .app-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 15px; font-weight: 700;
+    color: var(--white); letter-spacing: 0.2px;
+  }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+  .live-badge {
+    display: flex; align-items: center; gap: 5px;
+    background: rgba(39,174,96,0.15);
+    border: 1px solid rgba(39,174,96,0.4);
+    border-radius: 20px;
+    padding: 3px 10px;
+  }
+  .live-dot {
+    width: 7px; height: 7px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+  .live-text { font-size: 11px; font-weight: 600; color: var(--green); }
+  .time-text { font-size: 12px; color: var(--gray3); font-weight: 500; }
+  .notif-btn {
+    width: 34px; height: 34px;
+    background: var(--navy2);
+    border: none; border-radius: 8px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .notif-btn svg { width: 18px; height: 18px; color: var(--gray3); }
+  .notif-badge {
+    position: absolute; top: 4px; right: 4px;
+    width: 8px; height: 8px;
+    background: var(--red);
+    border-radius: 50%;
+    border: 1.5px solid var(--navy);
+  }
+
+  /* SCREEN */
+  .screen { display: none; flex: 1; overflow-y: auto; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  /* BOTTOM NAV */
+  .bottom-nav {
+    background: var(--navy);
+    border-top: 1px solid var(--navy2);
+    display: flex;
+    padding: 8px 0 10px;
+    position: sticky;
+    bottom: 0;
+    z-index: 100;
+    flex-shrink: 0;
+  }
+  .nav-item {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; gap: 4px;
+    cursor: pointer; border: none; background: none;
+    padding: 4px 0;
+    transition: all 0.2s;
+  }
+  .nav-item svg { width: 22px; height: 22px; transition: all 0.2s; }
+  .nav-label { font-size: 10px; font-weight: 500; transition: color 0.2s; }
+  .nav-item.active svg { color: var(--accent); }
+  .nav-item.active .nav-label { color: var(--accent); }
+  .nav-item:not(.active) svg { color: var(--gray4); }
+  .nav-item:not(.active) .nav-label { color: var(--gray4); }
+
+  /* HOME SCREEN */
+  .home-header {
+    background: var(--navy);
+    padding: 18px 18px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .home-header::before {
+    content: '';
+    position: absolute; top: -30px; right: -30px;
+    width: 130px; height: 130px;
+    background: radial-gradient(circle, rgba(45,142,240,0.18) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .greeting { font-size: 13px; color: var(--gray3); font-weight: 400; margin-bottom: 3px; }
+  .greeting-name { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; color: var(--white); }
+  .greeting-name span { color: var(--accent); }
+  .stats-row {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px; margin: 16px 18px 0;
+  }
+  .stat-card {
+    background: var(--white);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+    border-left: 4px solid transparent;
+  }
+  .stat-card.red { border-left-color: var(--red); }
+  .stat-card.orange { border-left-color: var(--orange); }
+  .stat-card.green { border-left-color: var(--green); }
+  .stat-card.blue { border-left-color: var(--blue); }
+  .stat-label { font-size: 11px; color: var(--gray4); font-weight: 500; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-val { font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700; color: var(--text); line-height: 1; }
+  .stat-sub { font-size: 11px; color: var(--gray4); margin-top: 4px; }
+
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 18px 10px;
+  }
+  .section-title { font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 700; color: var(--text); }
+  .see-all { font-size: 12px; color: var(--blue); font-weight: 600; cursor: pointer; }
+
+  /* MINI MAP PREVIEW */
+  .mini-map-wrap {
+    margin: 0 18px;
+    border-radius: var(--radius);
+    overflow: hidden;
+    height: 170px;
+    box-shadow: var(--shadow-md);
+    position: relative;
+  }
+  #miniMap { width: 100%; height: 100%; }
+  .mini-map-overlay {
+    position: absolute; top: 10px; left: 10px;
+    background: var(--navy);
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    z-index: 999;
+  }
+  .mini-map-overlay span { font-size: 11px; color: var(--white); font-weight: 600; }
+
+  /* REPORT LIST */
+  .report-list { padding: 0 18px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .report-card {
+    background: var(--white);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+    display: flex; gap: 12px; align-items: flex-start;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .report-card:active { transform: scale(0.98); }
+  .report-thumb {
+    width: 56px; height: 56px;
+    border-radius: var(--radius-sm);
+    background: var(--gray2);
+    flex-shrink: 0;
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .report-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .report-thumb-placeholder {
+    width: 100%; height: 100%;
+    background: var(--gray2);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .report-thumb-placeholder svg { width: 24px; height: 24px; color: var(--gray3); }
+  .report-info { flex: 1; min-width: 0; }
+  .report-location { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .report-desc { font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+  .report-meta { display: flex; align-items: center; gap: 6px; }
+  .badge {
+    font-size: 10px; font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .badge.parah { background: rgba(231,76,60,0.1); color: var(--red); }
+  .badge.sedang { background: rgba(243,156,18,0.1); color: var(--orange); }
+  .badge.ringan { background: rgba(39,174,96,0.1); color: var(--green); }
+  .report-time { font-size: 11px; color: var(--gray4); }
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 4px;
+  }
+  .status-dot.merah { background: var(--red); }
+  .status-dot.kuning { background: var(--orange); }
+  .status-dot.hijau { background: var(--green); }
+
+  /* FAB */
+  .fab {
+    position: fixed;
+    bottom: 80px; right: calc(50% - 210px + 18px);
+    width: 52px; height: 52px;
+    background: var(--blue);
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(26,111,196,0.45);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 200;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .fab:active { transform: scale(0.94); }
+  .fab svg { width: 24px; height: 24px; color: white; }
+  @media (max-width: 420px) {
+    .fab { right: 18px; }
+  }
+
+  /* MAP SCREEN */
+  .map-screen { position: relative; flex: 1; display: flex; flex-direction: column; }
+  #mainMap { flex: 1; width: 100%; min-height: 0; }
+  .map-info-panel {
+    position: absolute;
+    top: 12px; left: 12px;
+    background: var(--navy);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    z-index: 999;
+    min-width: 160px;
+    box-shadow: var(--shadow-md);
+  }
+  .map-info-label { font-size: 10px; color: var(--gray3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .map-coords { font-family: 'Space Grotesk', sans-serif; font-size: 12px; color: var(--accent); font-weight: 500; margin-bottom: 6px; }
+  .map-point-count {
+    display: inline-block;
+    background: var(--blue);
+    color: white;
+    font-size: 11px; font-weight: 700;
+    padding: 2px 10px; border-radius: 20px;
+  }
+  .map-legend {
+    position: absolute;
+    bottom: 12px; right: 12px;
+    background: var(--navy);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    z-index: 999;
+    box-shadow: var(--shadow-md);
+  }
+  .legend-title { font-size: 10px; color: var(--gray3); font-weight: 700; text-transform: uppercase; margin-bottom: 6px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .legend-label { font-size: 11px; color: var(--white); }
+
+  .map-filter-bar {
+    background: var(--white);
+    padding: 10px 14px;
+    display: flex; gap: 8px; overflow-x: auto;
+    scrollbar-width: none; flex-shrink: 0;
+    box-shadow: 0 -1px 0 var(--gray2);
+  }
+  .map-filter-bar::-webkit-scrollbar { display: none; }
+  .filter-chip {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1.5px solid var(--gray2);
+    background: var(--white);
+    font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s;
+    color: var(--text2);
+  }
+  .filter-chip.active { background: var(--navy); color: var(--white); border-color: var(--navy); }
+
+  /* FORM SCREEN */
+  .form-screen { flex: 1; overflow-y: auto; }
+  .form-wrap { padding: 18px; }
+  .form-section-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 18px; font-weight: 700;
+    color: var(--text); margin-bottom: 4px;
+  }
+  .form-section-sub { font-size: 13px; color: var(--gray4); margin-bottom: 20px; }
+  .photo-upload-box {
+    border: 2px dashed var(--gray2);
+    border-radius: var(--radius);
+    height: 160px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 8px; cursor: pointer;
+    background: var(--white);
+    margin-bottom: 16px;
+    transition: border-color 0.2s;
+    position: relative; overflow: hidden;
+  }
+  .photo-upload-box:hover { border-color: var(--blue); }
+  .photo-upload-box.has-img { border-style: solid; border-color: var(--blue); }
+  .photo-upload-box img { width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0; left: 0; }
+  .photo-upload-box svg { width: 32px; height: 32px; color: var(--gray3); }
+  .photo-upload-label { font-size: 13px; color: var(--gray4); }
+  .photo-upload-sub { font-size: 11px; color: var(--gray3); }
+  #photoInput { display: none; }
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-size: 12px; font-weight: 600; color: var(--text2); margin-bottom: 6px; display: block; text-transform: uppercase; letter-spacing: 0.4px; }
+  .form-input {
+    width: 100%; padding: 12px 14px;
+    border: 1.5px solid var(--gray2);
+    border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px; color: var(--text);
+    background: var(--white);
+    transition: border-color 0.2s;
+    outline: none;
+  }
+  .form-input:focus { border-color: var(--blue); }
+  .form-input::placeholder { color: var(--gray3); }
+  .form-input.textarea { resize: none; height: 90px; }
+  .severity-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .sev-btn {
+    padding: 10px 6px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid var(--gray2);
+    background: var(--white);
+    cursor: pointer; transition: all 0.15s;
+    text-align: center;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .sev-btn-label { font-size: 12px; font-weight: 700; display: block; }
+  .sev-btn-sub { font-size: 10px; color: var(--gray4); display: block; margin-top: 2px; }
+  .sev-btn.active.ringan { background: rgba(39,174,96,0.08); border-color: var(--green); }
+  .sev-btn.active.ringan .sev-btn-label { color: var(--green); }
+  .sev-btn.active.sedang { background: rgba(243,156,18,0.08); border-color: var(--orange); }
+  .sev-btn.active.sedang .sev-btn-label { color: var(--orange); }
+  .sev-btn.active.parah { background: rgba(231,76,60,0.08); border-color: var(--red); }
+  .sev-btn.active.parah .sev-btn-label { color: var(--red); }
+  .submit-btn {
+    width: 100%; padding: 15px;
+    background: var(--navy);
+    color: var(--white);
+    border: none; border-radius: var(--radius);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 15px; font-weight: 700;
+    cursor: pointer; margin-top: 6px;
+    transition: background 0.2s, transform 0.15s;
+  }
+  .submit-btn:active { transform: scale(0.98); }
+  .submit-btn:hover { background: var(--navy2); }
+  .get-loc-btn {
+    width: 100%; padding: 10px;
+    background: var(--gray1);
+    border: 1.5px solid var(--gray2);
+    border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px; color: var(--text2);
+    font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    margin-bottom: 10px;
+    transition: all 0.15s;
+  }
+  .get-loc-btn:hover { border-color: var(--blue); color: var(--blue); }
+  .get-loc-btn svg { width: 16px; height: 16px; }
+
+  /* SUCCESS SCREEN */
+  .success-screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 24px; }
+  .success-icon-wrap {
+    width: 80px; height: 80px;
+    background: rgba(39,174,96,0.1);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 20px;
+    border: 2px solid rgba(39,174,96,0.3);
+  }
+  .success-icon-wrap svg { width: 40px; height: 40px; color: var(--green); }
+  .success-title { font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700; color: var(--text); margin-bottom: 8px; text-align: center; }
+  .success-sub { font-size: 14px; color: var(--text2); text-align: center; line-height: 1.5; margin-bottom: 24px; }
+  .ticket-card {
+    background: var(--navy);
+    border-radius: var(--radius);
+    padding: 18px;
+    width: 100%;
+    margin-bottom: 24px;
+  }
+  .ticket-label { font-size: 11px; color: var(--gray3); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; margin-bottom: 4px; }
+  .ticket-id { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; color: var(--accent); margin-bottom: 12px; letter-spacing: 1px; }
+  .ticket-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .ticket-key { font-size: 12px; color: var(--gray4); }
+  .ticket-val { font-size: 12px; color: var(--white); font-weight: 500; }
+  .back-home-btn {
+    width: 100%; padding: 14px;
+    background: var(--blue);
+    color: var(--white); border: none;
+    border-radius: var(--radius);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 15px; font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* NOTIF SCREEN */
+  .notif-list { padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; }
+  .notif-item {
+    background: var(--white);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: flex; gap: 12px; align-items: flex-start;
+    box-shadow: var(--shadow);
+    border-left: 4px solid transparent;
+    position: relative;
+  }
+  .notif-item.unread { border-left-color: var(--blue); }
+  .notif-item.unread::before {
+    content: '';
+    position: absolute; top: 12px; right: 14px;
+    width: 8px; height: 8px;
+    background: var(--blue);
+    border-radius: 50%;
+  }
+  .notif-icon {
+    width: 38px; height: 38px;
+    border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .notif-icon.red { background: rgba(231,76,60,0.1); }
+  .notif-icon.orange { background: rgba(243,156,18,0.1); }
+  .notif-icon.green { background: rgba(39,174,96,0.1); }
+  .notif-icon.blue { background: rgba(26,111,196,0.1); }
+  .notif-icon svg { width: 20px; height: 20px; }
+  .notif-icon.red svg { color: var(--red); }
+  .notif-icon.orange svg { color: var(--orange); }
+  .notif-icon.green svg { color: var(--green); }
+  .notif-icon.blue svg { color: var(--blue); }
+  .notif-body .notif-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+  .notif-body .notif-msg { font-size: 12px; color: var(--text2); line-height: 1.4; }
+  .notif-body .notif-time { font-size: 11px; color: var(--gray4); margin-top: 4px; }
+
+  /* PROFILE SCREEN */
+  .profile-header {
+    background: var(--navy);
+    padding: 28px 18px 36px;
+    display: flex; flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+  .profile-avatar {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    background: var(--blue);
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 12px;
+    border: 3px solid rgba(255,255,255,0.15);
+  }
+  .profile-avatar svg { width: 44px; height: 44px; color: white; }
+  .profile-name { font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700; color: var(--white); margin-bottom: 3px; }
+  .profile-email { font-size: 13px; color: var(--gray3); }
+  .profile-stats-row {
+    display: flex; gap: 1px;
+    background: var(--gray2);
+    margin: -20px 18px 0;
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow-md);
+    position: relative; z-index: 1;
+  }
+  .profile-stat {
+    flex: 1; background: var(--white);
+    padding: 14px 10px; text-align: center;
+  }
+  .profile-stat-val { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; color: var(--text); }
+  .profile-stat-label { font-size: 11px; color: var(--gray4); margin-top: 2px; }
+  .profile-menu { padding: 20px 18px; display: flex; flex-direction: column; gap: 8px; }
+  .menu-item {
+    background: var(--white);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: flex; align-items: center; gap: 12px;
+    cursor: pointer; box-shadow: var(--shadow);
+  }
+  .menu-icon {
+    width: 36px; height: 36px;
+    border-radius: var(--radius-sm);
+    background: var(--gray1);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .menu-icon svg { width: 18px; height: 18px; color: var(--blue); }
+  .menu-label { font-size: 14px; font-weight: 600; color: var(--text); flex: 1; }
+  .menu-chevron svg { width: 16px; height: 16px; color: var(--gray3); }
+
+  /* LEAFLET OVERRIDES */
+  .leaflet-control-zoom { border: none !important; box-shadow: var(--shadow-md) !important; }
+  .leaflet-control-zoom a {
+    background: var(--navy) !important;
+    color: var(--white) !important;
+    border: none !important;
+    font-weight: 700;
+  }
+  .leaflet-control-zoom a:hover { background: var(--navy2) !important; }
+  .leaflet-popup-content-wrapper {
+    background: var(--navy) !important;
+    color: white !important;
+    border-radius: var(--radius-sm) !important;
+    box-shadow: var(--shadow-md) !important;
+    border: none !important;
+  }
+  .leaflet-popup-tip { background: var(--navy) !important; }
+  .leaflet-popup-content { margin: 10px 14px !important; }
+  .popup-loc { font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 700; color: white; margin-bottom: 4px; }
+  .popup-sev { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; display: inline-block; margin-bottom: 4px; }
+  .popup-sev.parah { background: rgba(231,76,60,0.2); color: #e74c3c; }
+  .popup-sev.sedang { background: rgba(243,156,18,0.2); color: #f39c12; }
+  .popup-sev.ringan { background: rgba(39,174,96,0.2); color: #27ae60; }
+  .popup-desc { font-size: 11px; color: var(--gray3); }
+  .popup-time { font-size: 10px; color: var(--gray4); margin-top: 4px; }
+
+  .screen-header {
+    background: var(--navy);
+    padding: 14px 18px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 16px; font-weight: 700;
+    color: white;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div class="phone-shell">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="logo-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 17l4-8 4 4 4-6 4 10"/>
+          <circle cx="3" cy="17" r="1.5" fill="white" stroke="none"/>
+          <circle cx="21" cy="17" r="1.5" fill="white" stroke="none"/>
+        </svg>
+      </div>
+      <span class="app-title">RoadWatch</span>
+    </div>
+    <div class="topbar-right">
+      <div class="live-badge">
+        <div class="live-dot"></div>
+        <span class="live-text">Live</span>
+      </div>
+      <span class="time-text" id="clockDisplay">00:00:00</span>
+      <button class="notif-btn" onclick="switchScreen('notif')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        <div class="notif-badge" id="notifBadge"></div>
+      </button>
+    </div>
+  </div>
+
+  <!-- HOME SCREEN -->
+  <div class="screen active" id="screen-home">
+    <div class="home-header">
+      <div class="greeting">Selamat datang kembali,</div>
+      <div class="greeting-name">Halo, <span>Pengguna</span></div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card red">
+        <div class="stat-label">Parah</div>
+        <div class="stat-val" id="statParah">0</div>
+        <div class="stat-sub">Laporan kritis</div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-label">Sedang</div>
+        <div class="stat-val" id="statSedang">0</div>
+        <div class="stat-sub">Perlu perhatian</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-label">Ringan</div>
+        <div class="stat-val" id="statRingan">0</div>
+        <div class="stat-sub">Termonitor</div>
+      </div>
+      <div class="stat-card blue">
+        <div class="stat-label">Total</div>
+        <div class="stat-val" id="statTotal">0</div>
+        <div class="stat-sub">Semua laporan</div>
+      </div>
+    </div>
+
+    <div class="section-header">
+      <span class="section-title">Peta Kondisi Jalan</span>
+      <span class="see-all" onclick="switchScreen('map')">Lihat semua</span>
+    </div>
+    <div class="mini-map-wrap">
+      <div id="miniMap"></div>
+      <div class="mini-map-overlay">
+   
+      </div>
+    </div>
+
+    <div class="section-header">
+      <span class="section-title">Laporan Terbaru</span>
+      <span class="see-all">Lihat semua</span>
+    </div>
+    <div class="report-list" id="reportList">
+      <div style="padding:20px 0;text-align:center;color:var(--gray4);font-size:13px;">
+        Belum ada laporan. Tambahkan laporan pertama kamu.
+      </div>
+    </div>
+    <div style="height:80px"></div>
+  </div>
+
+  <!-- MAP SCREEN -->
+  <div class="screen" id="screen-map" style="flex-direction:column;overflow:hidden;">
+    <div class="map-screen" style="flex:1;display:flex;flex-direction:column;min-height:0;">
+      <div id="mainMap" style="flex:1;"></div>
+      <div class="map-info-panel">
+        <div class="map-info-label">Live Map</div>
+        <div class="map-coords" id="mapCoords">-6.04191, 106.39975</div>
+        <span class="map-point-count" id="mapPointCount">0 titik</span>
+      </div>
+      <div class="map-legend">
+        <div class="legend-title">Keterangan</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div><span class="legend-label">Parah</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--orange)"></div><span class="legend-label">Sedang</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div><span class="legend-label">Ringan</span></div>
+      </div>
+    </div>
+    <div class="map-filter-bar">
+      <div class="filter-chip active" onclick="filterMap('semua',this)">Semua</div>
+      <div class="filter-chip" onclick="filterMap('parah',this)">Parah</div>
+      <div class="filter-chip" onclick="filterMap('sedang',this)">Sedang</div>
+      <div class="filter-chip" onclick="filterMap('ringan',this)">Ringan</div>
+    </div>
+  </div>
+
+  <!-- FORM SCREEN -->
+  <div class="screen" id="screen-form" style="overflow-y:auto;">
+    <div class="form-wrap">
+      <div class="form-section-title">Buat Laporan</div>
+      <div class="form-section-sub">Laporkan kerusakan jalan di sekitar kamu</div>
+
+      <div class="photo-upload-box" id="uploadBox" onclick="document.getElementById('photoInput').click()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="3"/>
+          <circle cx="8.5" cy="8.5" r="1.5"/>
+          <polyline points="21,15 16,10 5,21"/>
+        </svg>
+        <span class="photo-upload-label" id="uploadLabel">Tambah Foto</span>
+        <span class="photo-upload-sub">Tap untuk mengambil atau memilih foto</span>
+        <img id="photoPreview" style="display:none"/>
+      </div>
+      <input type="file" id="photoInput" accept="image/*" onchange="handlePhoto(event)"/>
+
+      <div class="form-group">
+        <label class="form-label">Nama Pelapor</label>
+        <input class="form-input" type="text" placeholder="Nama lengkap kamu" id="inputName"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Lokasi</label>
+        <button class="get-loc-btn" onclick="getLocation()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>
+          </svg>
+          Gunakan Lokasi GPS
+        </button>
+        <input class="form-input" type="text" placeholder="Contoh: Jl. Sudirman No.10, Jakarta" id="inputLocation"/>
+        <input type="hidden" id="inputLat"/>
+        <input type="hidden" id="inputLng"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tingkat Kerusakan</label>
+        <div class="severity-row">
+          <button class="sev-btn ringan" onclick="selectSev('ringan',this)">
+            <span class="sev-btn-label">Ringan</span>
+            <span class="sev-btn-sub">Retak kecil</span>
+          </button>
+          <button class="sev-btn sedang" onclick="selectSev('sedang',this)">
+            <span class="sev-btn-label">Sedang</span>
+            <span class="sev-btn-sub">Berlubang</span>
+          </button>
+          <button class="sev-btn parah" onclick="selectSev('parah',this)">
+            <span class="sev-btn-label">Parah</span>
+            <span class="sev-btn-sub">Sangat rusak</span>
+          </button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Deskripsi</label>
+        <textarea class="form-input textarea" placeholder="Jelaskan kondisi kerusakan jalan..." id="inputDesc"></textarea>
+      </div>
+      <button class="submit-btn" onclick="submitReport()">Kirim Laporan</button>
+    </div>
+    <div style="height:80px"></div>
+  </div>
+
+  <!-- SUCCESS SCREEN -->
+  <div class="screen" id="screen-success" style="overflow-y:auto;">
+    <div class="success-screen">
+      <div class="success-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20,6 9,17 4,12"/>
+        </svg>
+      </div>
+      <div class="success-title">Laporan Terkirim!</div>
+      <div class="success-sub">Laporan kamu telah berhasil dikirim dan akan segera ditindaklanjuti oleh petugas terkait.</div>
+      <div class="ticket-card">
+        <div class="ticket-label">ID Laporan</div>
+        <div class="ticket-id" id="ticketId">RW-000000</div>
+        <div class="ticket-row">
+          <span class="ticket-key">Lokasi</span>
+          <span class="ticket-val" id="ticketLoc">—</span>
+        </div>
+        <div class="ticket-row">
+          <span class="ticket-key">Kerusakan</span>
+          <span class="ticket-val" id="ticketSev">—</span>
+        </div>
+        <div class="ticket-row">
+          <span class="ticket-key">Waktu</span>
+          <span class="ticket-val" id="ticketTime">—</span>
+        </div>
+        <div class="ticket-row">
+          <span class="ticket-key">Status</span>
+          <span class="ticket-val" style="color:var(--accent)">Dalam Review</span>
+        </div>
+      </div>
+      <button class="back-home-btn" onclick="switchScreen('home')">Kembali ke Beranda</button>
+    </div>
+  </div>
+
+  <!-- NOTIF SCREEN -->
+  <div class="screen" id="screen-notif" style="overflow-y:auto;">
+    <div class="screen-header">Notifikasi</div>
+    <div class="notif-list" id="notifList">
+      <div class="notif-item unread">
+        <div class="notif-icon red">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+        </div>
+        <div class="notif-body">
+          <div class="notif-title">Laporan Kerusakan Parah Baru</div>
+          <div class="notif-msg">Jl. Gatot Subroto dilaporkan memiliki lubang besar sedalam 15cm.</div>
+          <div class="notif-time">2 menit lalu</div>
+        </div>
+      </div>
+      <div class="notif-item unread">
+        <div class="notif-icon green">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20,6 9,17 4,12"/>
+          </svg>
+        </div>
+        <div class="notif-body">
+          <div class="notif-title">Perbaikan Selesai</div>
+          <div class="notif-msg">Laporan di Jl. Sudirman telah selesai diperbaiki oleh petugas.</div>
+          <div class="notif-time">1 jam lalu</div>
+        </div>
+      </div>
+      <div class="notif-item">
+        <div class="notif-icon orange">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+        </div>
+        <div class="notif-body">
+          <div class="notif-title">Laporan Sedang Diproses</div>
+          <div class="notif-msg">Laporan kamu di Jl. Thamrin sedang dalam penanganan tim lapangan.</div>
+          <div class="notif-time">3 jam lalu</div>
+        </div>
+      </div>
+      <div class="notif-item">
+        <div class="notif-icon blue">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.18 2 2 0 0 1 3.6 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.08a16 16 0 0 0 6 6l.86-.86a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.46 15"/>
+          </svg>
+        </div>
+        <div class="notif-body">
+          <div class="notif-title">Verifikasi Berhasil</div>
+          <div class="notif-msg">Akun kamu telah berhasil diverifikasi sebagai pelapor aktif.</div>
+          <div class="notif-time">Kemarin</div>
+        </div>
+      </div>
+    </div>
+    <div style="height:80px"></div>
+  </div>
+
+  <!-- PROFILE SCREEN -->
+  <div class="screen" id="screen-profile" style="overflow-y:auto;">
+    <div class="profile-header">
+      <div class="profile-avatar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+      </div>
+      <div class="profile-name">Pengguna RoadWatch</div>
+      <div class="profile-email">pengguna@roadwatch.id</div>
+    </div>
+    <div class="profile-stats-row">
+      <div class="profile-stat">
+        <div class="profile-stat-val" id="profTotal">0</div>
+        <div class="profile-stat-label">Total</div>
+      </div>
+      <div class="profile-stat">
+        <div class="profile-stat-val" id="profSelesai">0</div>
+        <div class="profile-stat-label">Selesai</div>
+      </div>
+      <div class="profile-stat">
+        <div class="profile-stat-val" id="profPending">0</div>
+        <div class="profile-stat-label">Proses</div>
+      </div>
+    </div>
+    <div class="profile-menu">
+      <div class="menu-item">
+        <div class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10,9 9,9 8,9"/></svg></div>
+        <span class="menu-label">Riwayat Laporan</span>
+        <div class="menu-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,18 15,12 9,6"/></svg></div>
+      </div>
+      <div class="menu-item">
+        <div class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg></div>
+        <span class="menu-label">Pengaturan Notifikasi</span>
+        <div class="menu-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,18 15,12 9,6"/></svg></div>
+      </div>
+      <div class="menu-item">
+        <div class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
+        <span class="menu-label">Tentang Aplikasi</span>
+        <div class="menu-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,18 15,12 9,6"/></svg></div>
+      </div>
+      <div class="menu-item">
+        <div class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16,17 21,12 16,7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></div>
+        <span class="menu-label">Keluar</span>
+        <div class="menu-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,18 15,12 9,6"/></svg></div>
+      </div>
+    </div>
+    <div style="height:80px"></div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="bottom-nav">
+    <button class="nav-item active" onclick="switchScreen('home')" id="nav-home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+        <polyline points="9,22 9,12 15,12 15,22"/>
+      </svg>
+      <span class="nav-label">Beranda</span>
+    </button>
+    <button class="nav-item" onclick="switchScreen('map')" id="nav-map">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="1,6 1,22 8,18 16,22 23,18 23,2 16,6 8,2"/>
+        <line x1="8" y1="2" x2="8" y2="18"/>
+        <line x1="16" y1="6" x2="16" y2="22"/>
+      </svg>
+      <span class="nav-label">Peta</span>
+    </button>
+    <button class="nav-item" onclick="switchScreen('form')" id="nav-form">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="8" x2="12" y2="16"/>
+        <line x1="8" y1="12" x2="16" y2="12"/>
+      </svg>
+      <span class="nav-label">Lapor</span>
+    </button>
+    <button class="nav-item" onclick="switchScreen('notif')" id="nav-notif">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+      </svg>
+      <span class="nav-label">Notifikasi</span>
+    </button>
+    <button class="nav-item" onclick="switchScreen('profile')" id="nav-profile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+        <circle cx="12" cy="7" r="4"/>
+      </svg>
+      <span class="nav-label">Profil</span>
+    </button>
+  </div>
+
+  <!-- FAB -->
+  <button class="fab" id="fabBtn" onclick="switchScreen('form')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19"/>
+      <line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+  </button>
+</div>
+
+<script>
+  // ── STATE ──────────────────────────────────────────────
+  var reports = [];
+  var selectedSev = '';
+  var mapInstance = null;
+  var miniMapInstance = null;
+  var mapMarkers = [];
+  var miniMarkers = [];
+  var currentFilter = 'semua';
+  var mapsInitialized = false;
+
+  // ── CLOCK ──────────────────────────────────────────────
+  function updateClock() {
+    var now = new Date();
+    var h = String(now.getHours()).padStart(2,'0');
+    var m = String(now.getMinutes()).padStart(2,'0');
+    var s = String(now.getSeconds()).padStart(2,'0');
+    document.getElementById('clockDisplay').textContent = h+':'+m+':'+s;
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ── SCREEN SWITCH ──────────────────────────────────────
+  function switchScreen(name) {
+    document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('active'); });
+    document.querySelectorAll('.nav-item').forEach(function(n){ n.classList.remove('active'); });
+    document.getElementById('screen-'+name).classList.add('active');
+    var navEl = document.getElementById('nav-'+name);
+    if (navEl) navEl.classList.add('active');
+    var fab = document.getElementById('fabBtn');
+    fab.style.display = (name === 'form' || name === 'success') ? 'none' : 'flex';
+    if ((name === 'map' || name === 'home') && !mapsInitialized) {
+      setTimeout(initMaps, 100);
+    }
+    if (name === 'map' && mapInstance) {
+      setTimeout(function(){ mapInstance.invalidateSize(); }, 200);
+    }
+    if (name === 'home' && miniMapInstance) {
+      setTimeout(function(){ miniMapInstance.invalidateSize(); }, 200);
+    }
+  }
+
+  // ── MAPS INIT ──────────────────────────────────────────
+  function initMaps() {
+    if (mapsInitialized) return;
+    mapsInitialized = true;
+
+    // Main Map
+    mapInstance = L.map('mainMap', {
+      center: [-2.5, 118],
+      zoom: 5,
+      zoomControl: true,
+      attributionControl: true
+    });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19
+    }).addTo(mapInstance);
+
+    mapInstance.on('mousemove', function(e) {
+      var lat = e.latlng.lat.toFixed(5);
+      var lng = e.latlng.lng.toFixed(5);
+      document.getElementById('mapCoords').textContent = lat + ', ' + lng;
+    });
+    mapInstance.on('touchmove', function(e) {
+      if (e.latlng) {
+        document.getElementById('mapCoords').textContent = e.latlng.lat.toFixed(5) + ', ' + e.latlng.lng.toFixed(5);
+      }
+    });
+
+    // Mini Map
+    miniMapInstance = L.map('miniMap', {
+      center: [-2.5, 118],
+      zoom: 4,
+      zoomControl: false,
+      attributionControl: false,
+      dragging: true,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      touchZoom: true
+    });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19
+    }).addTo(miniMapInstance);
+
+    // Add existing reports markers
+    reports.forEach(function(r){ addMarkerToMaps(r); });
+  }
+
+  function makeDivIcon(color) {
+    return L.divIcon({
+      className: '',
+      html: '<div style="width:14px;height:14px;background:'+color+';border-radius:50%;border:2.5px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.35);"></div>',
+      iconSize: [14,14],
+      iconAnchor: [7,7]
+    });
+  }
+
+  function sevColor(sev) {
+    if (sev === 'parah') return '#e74c3c';
+    if (sev === 'sedang') return '#f39c12';
+    return '#27ae60';
+  }
+
+  function addMarkerToMaps(r) {
+    if (!r.lat || !r.lng) return;
+    var color = sevColor(r.sev);
+    var icon = makeDivIcon(color);
+    var popupContent = '<div class="popup-loc">'+r.location+'</div>'
+      + '<span class="popup-sev '+r.sev+'">'+r.sev.toUpperCase()+'</span>'
+      + '<div class="popup-desc">'+r.desc+'</div>'
+      + '<div class="popup-time">'+r.time+'</div>';
+
+    if (mapInstance) {
+      var m = L.marker([r.lat, r.lng], {icon: icon}).addTo(mapInstance);
+      m.bindPopup(popupContent);
+      m._reportSev = r.sev;
+      mapMarkers.push(m);
+    }
+    if (miniMapInstance) {
+      var mm = L.marker([r.lat, r.lng], {icon: icon}).addTo(miniMapInstance);
+      miniMarkers.push(mm);
+    }
+    updateMapPointCount();
+  }
+
+  function updateMapPointCount() {
+    var count = currentFilter === 'semua'
+      ? mapMarkers.length
+      : mapMarkers.filter(function(m){ return m._reportSev === currentFilter; }).length;
+    document.getElementById('mapPointCount').textContent = count + ' titik';
+  }
+
+  function filterMap(type, el) {
+    document.querySelectorAll('.filter-chip').forEach(function(c){ c.classList.remove('active'); });
+    el.classList.add('active');
+    currentFilter = type;
+    mapMarkers.forEach(function(m) {
+      if (type === 'semua' || m._reportSev === type) {
+        if (mapInstance && !mapInstance.hasLayer(m)) m.addTo(mapInstance);
+      } else {
+        if (mapInstance && mapInstance.hasLayer(m)) mapInstance.removeLayer(m);
+      }
+    });
+    updateMapPointCount();
+  }
+
+  // ── PHOTO ──────────────────────────────────────────────
+  function handlePhoto(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      var prev = document.getElementById('photoPreview');
+      prev.src = ev.target.result;
+      prev.style.display = 'block';
+      document.getElementById('uploadBox').classList.add('has-img');
+      document.getElementById('uploadLabel').style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // ── LOCATION ───────────────────────────────────────────
+  function getLocation() {
+    if (!navigator.geolocation) {
+      alert('GPS tidak tersedia di browser ini.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(function(pos) {
+      var lat = pos.coords.latitude.toFixed(5);
+      var lng = pos.coords.longitude.toFixed(5);
+      document.getElementById('inputLat').value = lat;
+      document.getElementById('inputLng').value = lng;
+      document.getElementById('inputLocation').value = 'Lat: '+lat+', Lng: '+lng;
+    }, function() {
+      // fallback Jakarta
+      document.getElementById('inputLat').value = '-6.20876';
+      document.getElementById('inputLng').value = '106.84559';
+      document.getElementById('inputLocation').value = 'Jakarta (simulasi)';
+    });
+  }
+
+  // ── SEVERITY SELECT ────────────────────────────────────
+  function selectSev(sev, el) {
+    document.querySelectorAll('.sev-btn').forEach(function(b){ b.classList.remove('active'); });
+    el.classList.add('active');
+    selectedSev = sev;
+  }
+
+  // ── SUBMIT REPORT ──────────────────────────────────────
+  function submitReport() {
+    var name = document.getElementById('inputName').value.trim();
+    var loc  = document.getElementById('inputLocation').value.trim();
+    var desc = document.getElementById('inputDesc').value.trim();
+    var lat  = parseFloat(document.getElementById('inputLat').value) || null;
+    var lng  = parseFloat(document.getElementById('inputLng').value) || null;
+
+    if (!name) { alert('Nama pelapor wajib diisi.'); return; }
+    if (!loc)  { alert('Lokasi wajib diisi.'); return; }
+    if (!selectedSev) { alert('Pilih tingkat kerusakan.'); return; }
+    if (!desc) { alert('Deskripsi wajib diisi.'); return; }
+
+    var now = new Date();
+    var timeStr = now.toLocaleString('id-ID');
+    var ticketId = 'RW-' + Math.floor(100000 + Math.random() * 900000);
+
+    var report = {
+      id: ticketId, name: name, location: loc,
+      sev: selectedSev, desc: desc,
+      lat: lat || (-6.2 + (Math.random()-0.5)*2),
+      lng: lng || (106.8 + (Math.random()-0.5)*2),
+      time: timeStr, photo: document.getElementById('photoPreview').src
+    };
+    reports.unshift(report);
+
+    // Update stats
+    updateStats();
+    updateReportList();
+
+    // Add marker to maps
+    if (mapsInitialized) addMarkerToMaps(report);
+
+    // Show success
+    document.getElementById('ticketId').textContent = ticketId;
+    document.getElementById('ticketLoc').textContent = loc.length > 20 ? loc.substring(0,20)+'...' : loc;
+    document.getElementById('ticketSev').textContent = selectedSev.charAt(0).toUpperCase()+selectedSev.slice(1);
+    document.getElementById('ticketTime').textContent = timeStr;
+
+    resetForm();
+    switchScreen('success');
+  }
+
+  function resetForm() {
+    document.getElementById('inputName').value = '';
+    document.getElementById('inputLocation').value = '';
+    document.getElementById('inputLat').value = '';
+    document.getElementById('inputLng').value = '';
+    document.getElementById('inputDesc').value = '';
+    document.getElementById('photoPreview').style.display = 'none';
+    document.getElementById('uploadBox').classList.remove('has-img');
+    document.getElementById('uploadLabel').style.display = '';
+    document.querySelectorAll('.sev-btn').forEach(function(b){ b.classList.remove('active'); });
+    selectedSev = '';
+  }
+
+  // ── UPDATE UI ──────────────────────────────────────────
+  function updateStats() {
+    var p = reports.filter(function(r){ return r.sev==='parah'; }).length;
+    var s = reports.filter(function(r){ return r.sev==='sedang'; }).length;
+    var ri = reports.filter(function(r){ return r.sev==='ringan'; }).length;
+    var t = reports.length;
+    document.getElementById('statParah').textContent = p;
+    document.getElementById('statSedang').textContent = s;
+    document.getElementById('statRingan').textContent = ri;
+    document.getElementById('statTotal').textContent = t;
+    document.getElementById('profTotal').textContent = t;
+    document.getElementById('profSelesai').textContent = Math.floor(t*0.4);
+    document.getElementById('profPending').textContent = t - Math.floor(t*0.4);
+  }
+
+  function updateReportList() {
+    var list = document.getElementById('reportList');
+    if (reports.length === 0) {
+      list.innerHTML = '<div style="padding:20px 0;text-align:center;color:var(--gray4);font-size:13px;">Belum ada laporan. Tambahkan laporan pertama kamu.</div>';
+      return;
+    }
+    list.innerHTML = reports.slice(0,5).map(function(r) {
+      var dotClass = r.sev==='parah'?'merah': r.sev==='sedang'?'kuning':'hijau';
+      var thumbHtml = r.photo && r.photo.startsWith('data:')
+        ? '<img src="'+r.photo+'" style="width:100%;height:100%;object-fit:cover;border-radius:var(--radius-sm)"/>'
+        : '<div class="report-thumb-placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21,15 16,10 5,21"/></svg></div>';
+      return '<div class="report-card">'
+        + '<div class="report-thumb">'+thumbHtml+'</div>'
+        + '<div class="report-info">'
+        +   '<div class="report-location">'+r.location+'</div>'
+        +   '<div class="report-desc">'+r.desc.substring(0,50)+(r.desc.length>50?'...':'')+'</div>'
+        +   '<div class="report-meta">'
+        +     '<span class="badge '+r.sev+'">'+r.sev+'</span>'
+        +     '<span class="report-time">'+r.time+'</span>'
+        +   '</div>'
+        + '</div>'
+        + '<div class="status-dot '+dotClass+'"></div>'
+        + '</div>';
+    }).join('');
+  }
+
+  // ── NOTIF ADD ──────────────────────────────────────────
+  function addNotif(report) {
+    var list = document.getElementById('notifList');
+    var colorMap = {parah:'red', sedang:'orange', ringan:'green'};
+    var color = colorMap[report.sev] || 'blue';
+    var iconSvg = report.sev==='parah'
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+    var el = document.createElement('div');
+    el.className = 'notif-item unread';
+    el.innerHTML = '<div class="notif-icon '+color+'">'+iconSvg+'</div>'
+      + '<div class="notif-body">'
+      + '<div class="notif-title">Laporan '+report.sev.charAt(0).toUpperCase()+report.sev.slice(1)+' Baru Terkirim</div>'
+      + '<div class="notif-msg">'+report.location+' - '+report.desc.substring(0,60)+'</div>'
+      + '<div class="notif-time">Baru saja</div>'
+      + '</div>';
+    list.insertBefore(el, list.firstChild);
+    document.getElementById('notifBadge').style.display = 'block';
+  }
+
+  var origSubmit = submitReport;
+  submitReport = function() {
+    var name = document.getElementById('inputName').value.trim();
+    var loc  = document.getElementById('inputLocation').value.trim();
+    var desc = document.getElementById('inputDesc').value.trim();
+    if (!name || !loc || !selectedSev || !desc) { origSubmit(); return; }
+    origSubmit();
+    if (reports.length > 0) addNotif(reports[0]);
+  };
+
+  // ── INIT ───────────────────────────────────────────────
+  setTimeout(initMaps, 300);
+</script>
+</body>
+</html>
